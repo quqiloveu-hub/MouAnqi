@@ -9,7 +9,7 @@ html{overflow-anchor:none;scroll-behavior:auto}
 main{position:relative;max-width:540px;margin:auto}
 main>svg{display:block;width:100%;height:auto}
 #safe-top{position:absolute;top:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden}
-main{container-type:inline-size;overflow:hidden}.item{display:grid;place-items:center;font:3.6cqw Georgia;color:#778466}.switch{display:none!important}button{cursor:pointer;touch-action:manipulation;border:none;background:none;color:inherit;padding:0;-webkit-tap-highlight-color:transparent}nav,.dots,.switch{display:flex;align-items:center;position:absolute}nav{top:38%;right:6%;font:3.1cqw Arial;gap:.3cqw}nav button{width:10cqw;height:10cqw;background:radial-gradient(circle,#ecede2 50%,transparent 52%);font:5cqw Arial}.stage{position:absolute;top:44.6%;height:17%;width:100%;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab}.stage{top:44.8%}.stage:before{content:"";position:absolute;inset:77% 3% -1%;background:radial-gradient(ellipse,#55533b33,transparent 70%)}.item{position:absolute;top:50%;left:50%;width:34.2995%;aspect-ratio:1;will-change:transform;transform-origin:center;cursor:inherit;background:#e9e7da;border-radius:9%;box-shadow:0 8px 12px -6px #51483240;overflow:hidden}.item img{height:100%;width:100%;object-fit:cover;object-position:50% 50%;inset:0;pointer-events:none}.item svg{width:100%;height:100%}.dots{top:61.9%;left:50%;transform:translateX(-50%)}.dots button{height:8cqw;width:4.2cqw}.dots button:after{content:'';display:block;width:1.8cqw;height:1.8cqw;border-radius:50%;margin:auto;background:#d8d8cc}.dots [aria-current=true]:after{background:#576444}.switch{top:38.1%;right:34%;font:3cqw Arial}.switch button{font:inherit;width:7cqw;height:10cqw;color:#848974}.switch [aria-pressed=true]{text-decoration:underline;text-underline-offset:4px;color:#2a422a;font-weight:bold}
+main{container-type:inline-size;overflow:hidden}.item{display:grid;place-items:center;font:3.6cqw Georgia;color:#778466}.switch{display:none!important}button{cursor:pointer;touch-action:manipulation;border:none;background:none;color:inherit;padding:0;-webkit-tap-highlight-color:transparent}nav,.dots,.switch{display:flex;align-items:center;position:absolute}nav{top:38%;right:6%;font:3.1cqw Arial;gap:.3cqw}nav button{width:10cqw;height:10cqw;background:radial-gradient(circle,#ecede2 50%,transparent 52%);font:5cqw Arial}.stage{position:absolute;top:44.6%;height:17%;width:100%;touch-action:auto;user-select:none;-webkit-user-select:none;cursor:grab}.stage{top:44.8%}.stage:before{content:"";position:absolute;inset:77% 3% -1%;background:radial-gradient(ellipse,#55533b33,transparent 70%)}.item{position:absolute;top:50%;left:50%;width:34.2995%;aspect-ratio:1;will-change:transform;transform-origin:center;cursor:inherit;background:#e9e7da;border-radius:9%;box-shadow:0 8px 12px -6px #51483240;overflow:hidden}.item img{height:100%;width:100%;object-fit:cover;object-position:50% 50%;inset:0;pointer-events:none}.item svg{width:100%;height:100%}.dots{top:61.9%;left:50%;transform:translateX(-50%)}.dots button{height:8cqw;width:4.2cqw}.dots button:after{content:'';display:block;width:1.8cqw;height:1.8cqw;border-radius:50%;margin:auto;background:#d8d8cc}.dots [aria-current=true]:after{background:#576444}.switch{top:38.1%;right:34%;font:3cqw Arial}.switch button{font:inherit;width:7cqw;height:10cqw;color:#848974}.switch [aria-pressed=true]{text-decoration:underline;text-underline-offset:4px;color:#2a422a;font-weight:bold}
 .stage:focus:not(:focus-visible){outline:none}.stage:focus-visible{outline:1px solid #778466;outline-offset:2px}html{background:#f7f6f3}</style>
 <main><svg role="img" aria-label="祇園辻利 MEW" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="414" height="896" viewBox="0 0 414 896" fill="none">
 <g clip-path="url(#clip0_1_2)">
@@ -119,7 +119,7 @@ modes.forEach(b=>b.onclick=()=>select(+b.textContent));select(location.hash==='#
 $('#prev').onclick=()=>go(goal-1);$('#next').onclick=()=>go(goal+1);stage.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();go(goal+(e.key==='ArrowRight'?1:-1))}};
 let dragFrame = 0;
 stage.onpointerdown = event => {
-  if (!event.isPrimary || event.button) return;
+  if (event.pointerType === "touch" || !event.isPrimary || event.button) return;
   cancelAnimationFrame(frame);
   stage.setPointerCapture(event.pointerId);
   drag = {
@@ -128,7 +128,7 @@ stage.onpointerdown = event => {
     step: stage.clientWidth * 90 / 414
   };
 };
-stage.onpointermove = event => {
+function moveDrag(event) {
   if (drag?.id !== event.pointerId) return;
   drag.latest = event.clientX;
   if (dragFrame) return;
@@ -139,7 +139,7 @@ stage.onpointermove = event => {
     paint();
   });
 };
-stage.onpointerup = event => {
+function finishDrag(event) {
   if (drag?.id !== event.pointerId) return;
   const {start, position, index, step} = drag;
   drag = null;
@@ -154,10 +154,57 @@ stage.onpointerup = event => {
   go(Math.abs(delta) > .22 && Math.round(pos) === nearest
     ? nearest + Math.sign(delta) : pos);
 };
+stage.onpointermove = moveDrag;
+stage.onpointerup = finishDrag;
 stage.onpointercancel = () => {
+  if (!drag) return;
   drag = null;
   go(pos);
 };
+
+let touch = null;
+stage.addEventListener('touchstart', event => {
+  if (event.touches.length !== 1) {
+    if (touch?.axis === 'x') { drag = null; go(pos); }
+    touch = null;
+    return;
+  }
+  const finger = event.changedTouches[0];
+  touch = {id: finger.identifier, x: finger.clientX, y: finger.clientY, axis: null};
+}, {passive:true});
+
+stage.addEventListener('touchmove', event => {
+  if (!touch || event.touches.length !== 1) return;
+  const finger = event.touches[0];
+  if (finger.identifier !== touch.id) return;
+  if (!touch.axis) {
+    const dx = Math.abs(finger.clientX - touch.x);
+    const dy = Math.abs(finger.clientY - touch.y);
+    if (Math.max(dx, dy) < 6) return;
+    touch.axis = dx >= dy ? 'x' : 'y';
+    if (touch.axis === 'x') {
+      if (!event.cancelable) { touch.axis = 'y'; return; }
+      cancelAnimationFrame(frame);
+      drag = {start:touch.x, latest:touch.x, position:pos, id:touch.id,
+        index:-1, step:stage.clientWidth * 90 / 414};
+    }
+  }
+  if (touch.axis !== 'x') return;
+  if (event.cancelable) event.preventDefault();
+  moveDrag({pointerId:touch.id, clientX:finger.clientX});
+}, {passive:false});
+
+stage.addEventListener('touchend', event => {
+  if (!touch) return;
+  const finger = Array.from(event.changedTouches).find(item => item.identifier === touch.id);
+  if (!finger) return;
+  if (touch.axis === 'x') finishDrag({pointerId:touch.id, clientX:finger.clientX});
+  touch = null;
+}, {passive:true});
+stage.addEventListener('touchcancel', () => {
+  if (touch?.axis === 'x') { drag = null; go(pos); }
+  touch = null;
+}, {passive:true});
 </script>
 <script>
 let interacted = false;
